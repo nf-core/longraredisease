@@ -1,0 +1,196 @@
+%%metro title: nf-core/longraredisease
+%%metro logo: nf-core-longraredisease_logo_light.png | nf-core-longraredisease_logo_dark.png
+%%metro line: snv | SNVs / indels | #2db572
+%%metro line: sv | Structural variants (SV) | #0570b0
+%%metro line: cnv | Copy number variants (CNV) | #ff8c00
+%%metro line: str | Short tandem repeats (STR) | #e63946
+%%metro line: trio | Trio analysis | #56b4e9
+%%metro line: methyl | Methylation | #9b59b6
+%%metro line: qc | Quality control | #888888
+%%metro file: ubam_in | uBAM
+%%metro file: fastq_in | FASTQ
+%%metro file: bam_in | BAM
+%%metro file: out_qc | HTML
+%%metro file: out_methyl | BED | bedMethyl
+%%metro file: out_methyl | BED | bedGraph
+%%metro file: out_deepvariant | VCF, HTML
+%%metro file: out_snv | VCF, HTML
+%%metro file: out_trio_snv | VCF
+%%metro file: out_trio_sv | VCFcreate
+%%metro file: out_sv | TSV, HTML
+%%metro file: out_unified | VCF, HTML
+%%metro grid: alignment | 0,0
+%%metro grid: snv_calling | 1,0
+%%metro grid: qc_section | 1,1
+%%metro grid: methylation | 1,2
+%%metro grid: phasing | 2,0
+%%metro grid: snv_annotation | 2,1
+%%metro grid: trio_snv | 2,2
+%%metro grid: sv_calling | 3,0
+%%metro grid: cnv_calling | 3,2
+%%metro grid: str_calling | 3,1
+%%metro grid: sv_annotation | 4,0
+%%metro grid: trio_sv | 4,1
+%%metro grid: unify | 4,2
+%%metro line_order: span
+%%metro legend: bl
+
+graph LR
+    subgraph alignment [Pre-processing & alignment]
+        ubam_in[ ]
+        fastq_in[ ]
+        bam_in[ ]
+        samtools_merge[SAMtools merge]
+        samtools_fastq[SAMtools fastq]
+        cat_fastq[Cat FASTQ]
+        aligner[minimap2 / Winnowmap]
+        samtools_view[Filter targets]
+        aligned[Aligned BAM]
+
+        ubam_in -->|snv,sv,cnv,str,trio,methyl,qc| samtools_merge
+        samtools_merge -->|snv,sv,cnv,str,trio,methyl,qc| samtools_fastq
+        samtools_fastq -->|snv,sv,cnv,str,trio,methyl,qc| aligner
+        fastq_in -->|snv,sv,cnv,str,trio,methyl,qc| cat_fastq
+        cat_fastq -->|snv,sv,cnv,str,trio,methyl,qc| aligner
+        aligner -->|snv,sv,cnv,str,trio,methyl,qc| samtools_view
+        samtools_view -->|snv,sv,cnv,str,trio,methyl,qc| aligned
+        bam_in -->|snv,sv,cnv,str,trio,methyl,qc| aligned
+    end
+
+    subgraph snv_calling [SNV / indel calling]
+        clair3[Clair3]
+        deepvariant[DeepVariant]
+        out_deepvariant[ ]
+
+        deepvariant -->|snv| out_deepvariant
+    end
+
+    subgraph qc_section [QC & coverage]
+        nanoplot[NanoPlot]
+        samtools_stats[SAMtools stats]
+        mosdepth[mosdepth]
+        multiqc[MultiQC]
+        out_qc[ ]
+
+        nanoplot -->|qc| samtools_stats
+        samtools_stats -->|qc| mosdepth
+        mosdepth -->|qc| multiqc
+        multiqc -->|qc| out_qc
+    end
+
+    subgraph methylation [Methylation]
+        modkit[modkit pileup]
+        out_methyl[ ]
+
+        modkit -->|methyl| out_methyl
+    end
+
+    subgraph phasing [Phasing & haplotagging]
+        sniffles_unphased[Sniffles2]
+        longphase_phase[LongPhase phase]
+        longphase_haplotag[LongPhase haplotag]
+
+        sniffles_unphased -->|sv,cnv,str,trio| longphase_phase
+        longphase_phase -->|sv,cnv,str,trio| longphase_haplotag
+    end
+
+    subgraph snv_annotation [SNV / indel annotation]
+        filter_snv[Filter PASS]
+        snpeff_snv[SnpEff]
+        out_snv[ ]
+
+        filter_snv -->|snv| snpeff_snv
+        snpeff_snv -->|snv| out_snv
+    end
+
+    subgraph trio_snv [SNV trio analysis]
+        glnexus[GLnexus]
+        rtg_snv[RTG Tools]
+        out_trio_snv[ ]
+
+        glnexus -->|trio| rtg_snv
+        rtg_snv -->|trio| out_trio_snv
+    end
+
+    subgraph sv_calling [SV calling]
+        sniffles[Sniffles2]
+        svim[SVIM]
+        cutesv[cuteSV]
+    end
+
+    subgraph cnv_calling [CNV calling]
+        spectre[Spectre]
+        hificnv[HiFiCNV]
+        cnv_vcf[CNV VCF]
+
+        spectre -->|cnv| cnv_vcf
+        hificnv -->|cnv| cnv_vcf
+    end
+
+    subgraph str_calling [STR calling]
+        straglr[Straglr]
+        stranger[Stranger]
+        trgt[TRGT]
+        str_vcf[STR VCF]
+
+        straglr -->|str| stranger
+        stranger -->|str| str_vcf
+        trgt -->|str| str_vcf
+    end
+
+    subgraph sv_annotation [SV merging & annotation]
+        filter_sv[Filter PASS]
+        jasmine[Jasmine]
+        annotsv[AnnotSV]
+        knotannotsv[knotAnnotSV]
+        svanna[SvAnna]
+        out_sv[ ]
+
+        filter_sv -->|sv| annotsv
+        filter_sv -->|sv| svanna
+        filter_sv -->|sv| jasmine
+        annotsv -->|sv| knotannotsv
+        knotannotsv -->|sv| out_sv
+        svanna -->|sv| out_sv
+    end
+
+    subgraph trio_sv [SV trio analysis]
+        sniffles_trio[Sniffles2 trio]
+        rtg_sv[RTG Tools]
+        out_trio_sv[ ]
+
+        sniffles_trio -->|trio| rtg_sv
+        rtg_sv -->|trio| out_trio_sv
+    end
+
+    subgraph unify [Unified annotation]
+        unify_vcf[Unify VCF]
+        snpeff_unified[SnpEff]
+        out_unified[ ]
+
+        unify_vcf -->|sv,cnv,str| snpeff_unified
+        snpeff_unified -->|sv,cnv,str| out_unified
+    end
+
+    %% Inter-section edges
+    aligned -->|snv,sv,cnv,str,trio| clair3
+    aligned -->|snv| deepvariant
+    aligned -->|qc| nanoplot
+    aligned -->|methyl| modkit
+    clair3 -->|sv,cnv,str,trio| sniffles_unphased
+    clair3 -->|snv| filter_snv
+    clair3 -->|trio| glnexus
+    longphase_haplotag -->|sv,trio| sniffles
+    longphase_haplotag -->|sv| svim
+    longphase_haplotag -->|sv| cutesv
+    longphase_haplotag -->|cnv| spectre
+    longphase_haplotag -->|cnv| hificnv
+    longphase_haplotag -->|str| straglr
+    longphase_haplotag -->|str| trgt
+    sniffles -->|sv| filter_sv
+    svim -->|sv| filter_sv
+    cutesv -->|sv| filter_sv
+    sniffles -->|trio| sniffles_trio
+    jasmine -->|sv| unify_vcf
+    cnv_vcf -->|cnv| unify_vcf
+    str_vcf -->|str| unify_vcf
