@@ -2,6 +2,7 @@
 %%metro logo: docs/images/nf-core-longraredisease_logo_light.png | docs/images/nf-core-longraredisease_logo_dark.png
 %%metro line: unaligned_reads | Unaligned reads (uBAM / FASTQ) | #24B064
 %%metro line: aligned_reads | Aligned reads (BAM) | #1A9251
+%%metro line: analysis | Downstream analysis | #3D95FD
 %%metro files: ubam_in | uBAM || banner
 %%metro files: fastq_in | FASTQ || banner
 %%metro file: bam_in | BAM || banner
@@ -12,7 +13,7 @@
 %%metro file: out_deepvariant | VCF, HTML
 %%metro file: out_snv | VCF, HTML
 %%metro file: out_trio_snv | VCF
-%%metro file: out_trio_sv | VCFcreate
+%%metro file: out_trio_sv | VCF
 %%metro file: out_sv | TSV, HTML
 %%metro file: out_unified | VCF, HTML
 %%metro grid: alignment | 0,0
@@ -44,6 +45,8 @@ graph LR
         nanoplot[NanoPlot]
         samtools_stats[samtools stats]
         mosdepth[mosdepth]
+        multiqc[MultiQC]
+        out_qc[ ]
 
         bed_in -->|unaligned_reads| _split_align
         ubam_in -->|unaligned_reads| nanoplot
@@ -56,6 +59,8 @@ graph LR
         winnowmap -->|unaligned_reads| samtools_stats
         nanoplot -->|aligned_reads| samtools_stats
         samtools_stats -->|unaligned_reads,aligned_reads| mosdepth
+        mosdepth -->|unaligned_reads,aligned_reads| multiqc
+        multiqc -->|unaligned_reads,aligned_reads| out_qc
     end
 
     subgraph snv_calling [SNV / indel calling]
@@ -63,14 +68,14 @@ graph LR
         deepvariant[DeepVariant]
         out_deepvariant[ ]
 
-        deepvariant -->|unaligned_reads,aligned_reads| out_deepvariant
+        deepvariant -->|analysis| out_deepvariant
     end
 
     subgraph methylation [Methylation]
         modkit[modkit pileup]
         out_methyl[ ]
 
-        modkit -->|unaligned_reads,aligned_reads| out_methyl
+        modkit -->|analysis| out_methyl
     end
 
     subgraph phasing [Phasing & haplotagging]
@@ -78,8 +83,8 @@ graph LR
         longphase_phase[LongPhase phase]
         longphase_haplotag[LongPhase haplotag]
 
-        sniffles_unphased -->|unaligned_reads,aligned_reads| longphase_phase
-        longphase_phase -->|unaligned_reads,aligned_reads| longphase_haplotag
+        sniffles_unphased -->|analysis| longphase_phase
+        longphase_phase -->|analysis| longphase_haplotag
     end
 
     subgraph snv_annotation [SNV / indel annotation]
@@ -87,8 +92,8 @@ graph LR
         snpeff_snv[SnpEff]
         out_snv[ ]
 
-        filter_snv -->|unaligned_reads,aligned_reads| snpeff_snv
-        snpeff_snv -->|unaligned_reads,aligned_reads| out_snv
+        filter_snv -->|analysis| snpeff_snv
+        snpeff_snv -->|analysis| out_snv
     end
 
     subgraph trio_snv [SNV trio analysis]
@@ -96,15 +101,15 @@ graph LR
         rtg_snv[RTG Tools]
         out_trio_snv[ ]
 
-        glnexus -->|unaligned_reads,aligned_reads| rtg_snv
-        rtg_snv -->|unaligned_reads,aligned_reads| out_trio_snv
+        glnexus -->|analysis| rtg_snv
+        rtg_snv -->|analysis| out_trio_snv
     end
 
     subgraph sv_calling [SV calling]
         _split_sv
-        _split_sv -->|unaligned_reads,aligned_reads| sniffles
-        _split_sv -->|unaligned_reads,aligned_reads| svim
-        _split_sv -->|unaligned_reads,aligned_reads| cutesv
+        _split_sv -->|analysis| sniffles
+        _split_sv -->|analysis| svim
+        _split_sv -->|analysis| cutesv
         sniffles[Sniffles2]
         svim[SVIM]
         cutesv[cuteSV]
@@ -112,28 +117,28 @@ graph LR
 
     subgraph cnv_calling [CNV calling]
         _split_cnv
-        _split_cnv -->|unaligned_reads,aligned_reads| spectre
-        _split_cnv -->|unaligned_reads,aligned_reads| hificnv
+        _split_cnv -->|analysis| spectre
+        _split_cnv -->|analysis| hificnv
         spectre[Spectre]
         hificnv[HiFiCNV]
         cnv_vcf[CNV VCF]
 
-        spectre -->|unaligned_reads,aligned_reads| cnv_vcf
-        hificnv -->|unaligned_reads,aligned_reads| cnv_vcf
+        spectre -->|analysis| cnv_vcf
+        hificnv -->|analysis| cnv_vcf
     end
 
     subgraph str_calling [STR calling]
         _split_str
-        _split_str -->|unaligned_reads,aligned_reads| straglr
-        _split_str -->|unaligned_reads,aligned_reads| trgt
+        _split_str -->|analysis| straglr
+        _split_str -->|analysis| trgt
         straglr[Straglr]
         stranger[Stranger]
         trgt[TRGT]
         str_vcf[STR VCF]
 
-        straglr -->|unaligned_reads,aligned_reads| stranger
-        stranger -->|unaligned_reads,aligned_reads| str_vcf
-        trgt -->|unaligned_reads,aligned_reads| str_vcf
+        straglr -->|analysis| stranger
+        stranger -->|analysis| str_vcf
+        trgt -->|analysis| str_vcf
     end
 
     subgraph sv_annotation [SV merging & annotation]
@@ -144,12 +149,12 @@ graph LR
         svanna[SvAnna]
         out_sv[ ]
 
-        filter_sv -->|unaligned_reads,aligned_reads| annotsv
-        filter_sv -->|unaligned_reads,aligned_reads| svanna
-        filter_sv -->|unaligned_reads,aligned_reads| jasmine
-        annotsv -->|unaligned_reads,aligned_reads| knotannotsv
-        knotannotsv -->|unaligned_reads,aligned_reads| out_sv
-        svanna -->|unaligned_reads,aligned_reads| out_sv
+        filter_sv -->|analysis| annotsv
+        filter_sv -->|analysis| svanna
+        filter_sv -->|analysis| jasmine
+        annotsv -->|analysis| knotannotsv
+        knotannotsv -->|analysis| out_sv
+        svanna -->|analysis| out_sv
     end
 
     subgraph trio_sv [SV trio analysis]
@@ -157,8 +162,8 @@ graph LR
         rtg_sv[RTG Tools]
         out_trio_sv[ ]
 
-        sniffles_trio -->|unaligned_reads,aligned_reads| rtg_sv
-        rtg_sv -->|unaligned_reads,aligned_reads| out_trio_sv
+        sniffles_trio -->|analysis| rtg_sv
+        rtg_sv -->|analysis| out_trio_sv
     end
 
     subgraph unify [Unified annotation]
@@ -166,24 +171,24 @@ graph LR
         snpeff_unified[SnpEff]
         out_unified[ ]
 
-        unify_vcf -->|unaligned_reads,aligned_reads| snpeff_unified
-        snpeff_unified -->|unaligned_reads,aligned_reads| out_unified
+        unify_vcf -->|analysis| snpeff_unified
+        snpeff_unified -->|analysis| out_unified
     end
 
     %% Inter-section edges
-    mosdepth -->|unaligned_reads,aligned_reads| clair3
-    mosdepth -->|unaligned_reads,aligned_reads| deepvariant
-    mosdepth -->|unaligned_reads,aligned_reads| modkit
-    clair3 -->|unaligned_reads,aligned_reads| sniffles_unphased
-    clair3 -->|unaligned_reads,aligned_reads| filter_snv
-    clair3 -->|unaligned_reads,aligned_reads| glnexus
-    longphase_haplotag -->|unaligned_reads,aligned_reads| _split_sv
-    longphase_haplotag -->|unaligned_reads,aligned_reads| _split_cnv
-    longphase_haplotag -->|unaligned_reads,aligned_reads| _split_str
-    sniffles -->|unaligned_reads,aligned_reads| filter_sv
-    svim -->|unaligned_reads,aligned_reads| filter_sv
-    cutesv -->|unaligned_reads,aligned_reads| filter_sv
-    sniffles -->|unaligned_reads,aligned_reads| sniffles_trio
-    jasmine -->|unaligned_reads,aligned_reads| unify_vcf
-    cnv_vcf -->|unaligned_reads,aligned_reads| unify_vcf
-    str_vcf -->|unaligned_reads,aligned_reads| unify_vcf
+    mosdepth -->|analysis| clair3
+    mosdepth -->|analysis| deepvariant
+    mosdepth -->|analysis| modkit
+    clair3 -->|analysis| sniffles_unphased
+    clair3 -->|analysis| filter_snv
+    clair3 -->|analysis| glnexus
+    longphase_haplotag -->|analysis| _split_sv
+    longphase_haplotag -->|analysis| _split_cnv
+    longphase_haplotag -->|analysis| _split_str
+    sniffles -->|analysis| filter_sv
+    svim -->|analysis| filter_sv
+    cutesv -->|analysis| filter_sv
+    sniffles -->|analysis| sniffles_trio
+    jasmine -->|analysis| unify_vcf
+    cnv_vcf -->|analysis| unify_vcf
+    str_vcf -->|analysis| unify_vcf
